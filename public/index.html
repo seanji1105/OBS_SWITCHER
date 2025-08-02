@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OBS Web Switcher</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="preview-buttons" class="div-btn">씬 로딩 중...</div>
+
+    <div id="program-buttons" class="div-btn">씬 로딩 중...</div>
+    <div class="status">
+      <div id="current-preview-scene-display">현재 Preview 씬: 로딩 중...</div>
+      <div id="current-program-scene-display">현재 Program 씬: 로딩 중...</div>
+      <div id="current-transition-display">현재 전환 효과: 로딩 중...</div>
+    </div>
+
+    <div id="quick-transition-buttons" class="transition-div">
+      빠른 전환 로딩 중...
+    </div>
+
+    <script>
+      const socket = io();
+
+      const currentPreviewSceneDisplay = document.getElementById(
+        "current-preview-scene-display"
+      );
+      const currentProgramSceneDisplay = document.getElementById(
+        "current-program-scene-display"
+      );
+      const currentTransitionDisplay = document.getElementById(
+        "current-transition-display"
+      );
+      const previewContainer = document.getElementById("preview-buttons");
+      const programContainer = document.getElementById("program-buttons");
+      const quickTransitionContainer = document.getElementById(
+        "quick-transition-buttons"
+      );
+
+      function updateActiveButton(
+        container,
+        activeItemName,
+        dataAttributeName,
+        activeColor,
+        defaultColor
+      ) {
+        const buttons = container.querySelectorAll("button");
+        buttons.forEach((button) => {
+          if (button.dataset[dataAttributeName] === activeItemName) {
+            button.style.backgroundColor = activeColor;
+          } else {
+            button.style.backgroundColor = defaultColor;
+            button.style.color = "";
+          }
+        });
+      }
+
+      socket.on("sceneList", (scenes) => {
+        previewContainer.innerHTML = "";
+        programContainer.innerHTML = "";
+
+        scenes.forEach((name) => {
+          const previewBtn = document.createElement("button");
+          previewBtn.textContent = name;
+          previewBtn.dataset.sceneName = name;
+          previewBtn.onclick = () => switchPreview(name);
+          previewContainer.appendChild(previewBtn);
+
+          const programBtn = document.createElement("button");
+          programBtn.textContent = name;
+          programBtn.dataset.sceneName = name;
+          programBtn.onclick = () => switchProgramWithFirstTransition(name);
+          programContainer.appendChild(programBtn);
+        });
+      });
+
+      socket.on("transitionList", (transitions) => {
+        quickTransitionContainer.innerHTML = "";
+
+        transitions.forEach((name) => {
+          const quickTransitionBtn = document.createElement("button");
+          quickTransitionBtn.textContent = name;
+          quickTransitionBtn.dataset.transitionName = name;
+          quickTransitionBtn.onclick = () => triggerSpecificTransition(name);
+          quickTransitionContainer.appendChild(quickTransitionBtn);
+        });
+      });
+
+      socket.on("currentPreviewScene", (sceneName) => {
+        if (currentPreviewSceneDisplay) {
+          currentPreviewSceneDisplay.textContent = `PVM: ${sceneName}`;
+        }
+        updateActiveButton(
+          previewContainer,
+          sceneName,
+          "sceneName",
+          "#4CAF50",
+          ""
+        );
+      });
+
+      socket.on("currentProgramScene", (sceneName) => {
+        if (currentProgramSceneDisplay) {
+          currentProgramSceneDisplay.textContent = `PGM: ${sceneName}`;
+        }
+        updateActiveButton(
+          programContainer,
+          sceneName,
+          "sceneName",
+          "#F44336",
+          ""
+        );
+      });
+
+      socket.on("currentTransition", (transitionName) => {
+        if (currentTransitionDisplay) {
+          currentTransitionDisplay.textContent = `현재 전환 효과: ${transitionName}`;
+        }
+        updateActiveButton(
+          quickTransitionContainer,
+          transitionName,
+          "transitionName",
+          "skyblue",
+          ""
+        );
+      });
+
+      socket.on("previewSceneChanged", (sceneName) => {
+        if (currentPreviewSceneDisplay) {
+          currentPreviewSceneDisplay.textContent = `현재 Preview 씬: ${sceneName}`;
+        }
+        updateActiveButton(
+          previewContainer,
+          sceneName,
+          "sceneName",
+          "#4CAF50",
+          ""
+        );
+      });
+
+      socket.on("programSceneChanged", (sceneName) => {
+        if (currentProgramSceneDisplay) {
+          currentProgramSceneDisplay.textContent = `현재 Program 씬: ${sceneName}`;
+        }
+        updateActiveButton(
+          programContainer,
+          sceneName,
+          "sceneName",
+          "#F44336",
+          ""
+        );
+      });
+
+      socket.on("currentTransitionChanged", (transitionName) => {
+        if (currentTransitionDisplay) {
+          currentTransitionDisplay.textContent = `현재 전환 효과: ${transitionName}`;
+        }
+        updateActiveButton(
+          quickTransitionContainer,
+          transitionName,
+          "transitionName",
+          "skyblue",
+          ""
+        );
+      });
+
+      function switchPreview(sceneName) {
+        socket.emit("switchPreview", sceneName);
+      }
+
+      function take() {
+        socket.emit("take");
+      }
+
+      function setTransition(transitionName) {
+        socket.emit("setTransition", transitionName);
+      }
+
+      function triggerSpecificTransition(transitionName) {
+        socket.emit("triggerTransitionAndTake", { transitionName });
+      }
+
+      function switchProgramWithFirstTransition(sceneName) {
+        socket.emit("switchProgramWithFirstTransition", { sceneName });
+      }
+    </script>
+  </body>
+</html>
